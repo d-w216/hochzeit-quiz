@@ -313,3 +313,6 @@ a{color:var(--gold)}
 .adetail{margin:.8rem 0 0;font-size:1.35rem;color:var(--muted);min-height:1.4em}
 .ptag{margin-top:1.6rem;display:inline-flex;align-items:center;gap:.8rem;padding:.8rem 1.6rem;border-radius:999px;border:2px solid #FF9A8B;background:rgba(255,138,128,.12);font-size:1.4rem;font-weight:600}
 .ptag svg{width:1.8rem;height:1.8rem;color:#FF9A8B}
+.ladder .step .lp,.bigladder .step .lp{margin-left:.8em;font-variant-numeric:tabular-nums;min-width:3.2em;text-align:right}
+.ladder .step .tag{flex:1;justify-content:flex-end}
+.bigladder .step .tag{flex:1;justify-content:flex-end;display:flex;align-items:center}
