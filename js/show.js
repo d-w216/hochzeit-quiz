@@ -184,8 +184,33 @@ function penaltyCards(st) {
     <p class="ptext">… ${esc(P[k] || DEFAULT_SETTINGS.penalties[k])}</p></div>`).join('')}</div>`;
 }
 
+function viewCheckin() {
+  stage.className = 'stage';
+  stage.innerHTML = `<div class="checkin">
+      <div class="ci-qr"><div class="qr" id="qr"></div></div>
+      <div class="ci-side">
+        <p class="kicker">Gleich geht’s los mit Frage 1</p>
+        <h1 class="title" style="font-size:3.6rem;margin-top:.4rem">Alle dabei?</h1>
+        <p class="ci-cap">Jetzt noch schnell scannen – einzeln oder als Team</p>
+        <div class="ci-count"><span class="count-big" id="ccount">0</span><span class="muted">sind dabei</span></div>
+        <div class="ci-names" id="cnames"></div>
+      </div>
+    </div>`;
+  drawQr(); updateCheckin();
+}
+function updateCheckin() {
+  const c = $('#ccount'); if (!c) return;
+  c.textContent = players.length;
+  const list = [...players].sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+  const max = 84; const shown = list.slice(0, max);
+  const el = $('#cnames');
+  el.style.fontSize = list.length > 40 ? '.75rem' : list.length > 20 ? '.9rem' : '1.05rem';
+  el.innerHTML = shown.map((p) => `<span class="chip">${esc(p.name)}</span>`).join('') + (list.length > max ? `<span class="chip">+${list.length - max}</span>` : '') + (list.length ? '' : '<span class="muted">Noch niemand – QR-Code scannen!</span>');
+}
+
 function viewRules() {
   const st = game.settings; const sl = ruleSlides(st); const i = Math.min(game.ruleStep || 0, sl.length - 1); const k = sl[i];
+  if (k === 'qr') return viewCheckin();
   const [na, nb] = coupleNames(st.couple);
   let body = '';
   if (k === 'ablauf') {
@@ -497,7 +522,7 @@ window.addEventListener('qs-error', (e) => {
     code = c; game = null; viewKey = ''; ansQ = null; lastMediaN = null; lastRevealStep = -1; lastFstep = null;
     unsubGame && unsubGame(); unsubPlayers && unsubPlayers(); unsubAns && unsubAns();
     if (!c) { render(); return; }
-    unsubPlayers = be.watchPlayers(c, (l) => { players = l.filter((p) => !p.removed); if (game && game.phase === 'lobby') updateLobby(); else if (game) updateQuestion(false); updateSetup(); });
+    unsubPlayers = be.watchPlayers(c, (l) => { players = l.filter((p) => !p.removed); if (game && game.phase === 'rules') updateCheckin(); if (game && game.phase === 'lobby') updateLobby(); else if (game) updateQuestion(false); updateSetup(); });
     unsubGame = be.watchGame(c, (g) => {
       game = g; if (!g) { render(); return; }
       syncClock(g);
