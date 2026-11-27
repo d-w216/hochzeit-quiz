@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beamer · Hochzeits-Quizshow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 44 28%22%3E%3Cg fill=%22none%22 stroke=%22%23E8C66A%22 stroke-width=%223%22%3E%3Ccircle cx=%2216%22 cy=%2214%22 r=%2211%22/%3E%3Ccircle cx=%2228%22 cy=%2214%22 r=%2211%22/%3E%3C/g%3E%3C/svg%3E">
+<meta name="robots" content="noindex">
+<script src="vendor/qrcode.js"></script>
+</head>
+<body class="show">
+<main class="stage" id="stage"></main>
+<div class="setup" id="setup">
+  <div class="card">
+    <h1>Beamer vorbereiten</h1>
+    <p class="muted" style="margin:0 0 10px">Einmal vor der Show durchgehen. Danach auf „Beamer starten“ klicken.</p>
+    <div class="item"><span class="dot" id="d-conn"></span><div><b>Verbindung</b><div class="muted" id="t-conn">…</div></div></div>
+    <div class="item"><span class="dot" id="d-game"></span><div><b>Spiel</b><div class="muted" id="t-game">…</div></div></div>
+    <div class="item"><span class="dot" id="d-media"></span><div style="flex:1"><b>Bilder, Videos &amp; Audio</b><div class="muted" id="t-media">…</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+        <label class="btn ghost" style="display:inline-flex;align-items:center">Medienordner einlesen<input type="file" id="f-dir" webkitdirectory multiple hidden></label>
+        <label class="btn ghost" style="display:inline-flex;align-items:center">Einzelne Dateien<input type="file" id="f-files" multiple accept="image/*,video/*,audio/*" hidden></label>
+      </div>
+      <div class="muted" id="t-missing" style="font-size:13px;margin-top:8px"></div>
+    </div></div>
+    <div class="item"><span class="dot ok"></span><div style="flex:1"><label><input type="checkbox" id="c-sound" checked> Soundeffekte (Gong bei Auflösung, Trommelwirbel im Finale)</label></div></div>
+    <div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">
+      <button class="btn" id="b-start">Beamer starten (Vollbild)</button>
+      <button class="btn ghost" id="b-nofs">Ohne Vollbild</button>
+    </div>
+    <p class="muted" style="font-size:13px;margin:14px 0 0">Tipp: Taste <b>F</b> = Vollbild an/aus, <b>Esc</b> und dann <b>S</b> = diese Übersicht wieder öffnen.</p>
+  </div>
+</div>
+<script type="module" src="js/show.js"></script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+rules_version = '2';
+// Regeln für die Hochzeits-Quizshow.
+// In der Firebase-Konsole: Firestore Database › Regeln › alles ersetzen › Veröffentlichen.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /meta/current {
+      allow read: if true;
+      allow write: if request.resource.data.keys().hasOnly(['code']);
+    }
+
+    match /games/{code} {
+      allow read: if true;
+      allow create, update: if true;
+
+      match /players/{pid} {
+        allow read: if true;
+        allow create, update: if request.resource.data.pid == pid
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 40;
+      }
+
+      // Antworten nur, solange die Frage läuft – und nur für die aktuelle Frage
+      match /answers/{aid} {
+        allow read: if true;
+        allow create, update: if aid == string(request.resource.data.q) + '_' + request.resource.data.pid
+          && get(/databases/$(database)/documents/games/$(code)).data.phase == 'question'
+          && get(/databases/$(database)/documents/games/$(code)).data.qIndex == request.resource.data.q
+          && (request.resource.data.choice == null
+              || (request.resource.data.choice is int && request.resource.data.choice >= 0 && request.resource.data.choice <= 3));
+      }
+    }
+  }
+}
