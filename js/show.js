@@ -105,7 +105,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 // ---------------------------------------------------------------- Bausteine
-const answeredCount = () => answers.filter((a) => a.choice !== null && a.choice !== undefined).length;
+const answeredCount = () => { const ok = new Set(players.map((p) => p.pid)); return answers.filter((a) => ok.has(a.pid) && a.choice !== null && a.choice !== undefined).length; };
 
 function ladderHtml(big) {
   const n = game.total; const cur = game.qIndex;
@@ -114,7 +114,8 @@ function ladderHtml(big) {
     const cls = ['step', i === cur ? 'cur' : '', i < cur ? 'done' : '', (i + 1) % 5 === 0 ? 'milestone' : ''].join(' ');
     const f = (game.focusList || [])[i];
     const dot = f ? `<i class="fd" style="background:${FOCUS_COLOR[f]}"></i>` : '';
-    rows += `<div class="${cls}"><span>${i + 1}</span><span class="tag">${dot}${f ? esc(focusName(f, game.settings.couple)) : 'Frage ' + (i + 1)}</span></div>`;
+    const pts = game.settings.scoring === 'ladder' && game.pointsList ? game.pointsList[i] : null;
+    rows += `<div class="${cls}"><span>${i + 1}</span><span class="tag">${dot}${f ? esc(focusName(f, game.settings.couple)) : 'Frage ' + (i + 1)}</span>${pts !== null ? `<span class="lp">${fmtPts(pts)}</span>` : ''}</div>`;
   }
   if (big) return `<div class="bigladder" style="font-size:${n > 10 ? Math.max(0.55, 1.35 * 10.5 / n) : 1.35}rem">${rows}</div>`;
   return `<aside class="ladder" style="font-size:${n > 15 ? Math.max(0.6, 0.95 * 15 / n) : 0.95}rem"><p class="lt">PUNKTELEITER</p>${rows}</aside>`;
@@ -192,7 +193,7 @@ function viewRules() {
       ['Die Frage', `${game.total} Fragen – erst leicht, dann immer schwerer. Jede Frage dreht sich um eine Person:`,
         `<div class="rchips">${focusBadge('a', st.couple)}${focusBadge('b', st.couple)}${focusBadge('both', st.couple)}</div>`],
       ['Antworten', `Auf dem Handy A, B, C oder D antippen. Ihr habt ${st.seconds || 30} Sekunden – bis dahin könnt ihr eure Antwort noch ändern.`, ''],
-      ['Punkte', st.onePoint !== false ? 'Jede richtige Antwort bringt 1 Punkt. Bei Gleichstand gewinnt, wer schneller war.' : 'Jede richtige Antwort bringt Punkte – schwere Fragen mehr. Bei Gleichstand gewinnt, wer schneller war.', ''],
+      ['Punkte', st.scoring === 'ladder' && game.pointsList ? `Wie bei „Wer wird Millionär“: Frage 1 bringt ${fmtPts(game.pointsList[0])} Punkte, jede weitere mehr – die letzte ${fmtPts(game.pointsList[game.pointsList.length - 1])}. Bei Gleichstand gewinnt, wer schneller war.` : st.onePoint !== false ? 'Jede richtige Antwort bringt 1 Punkt. Bei Gleichstand gewinnt, wer schneller war.' : 'Jede richtige Antwort bringt Punkte – schwere Fragen mehr. Bei Gleichstand gewinnt, wer schneller war.', ''],
     ];
     body = `<div class="rgrid three">${steps.map(([t, d, x], n) => `<div class="rcard"><span class="rnum">${n + 1}</span><h3>${t}</h3><p>${d}</p>${x}</div>`).join('')}</div>`;
   } else if (k === 'joker') {
@@ -478,6 +479,13 @@ function watchAnswersFor(i) {
 setInterval(() => { if (game && game.phase === 'question') tickTimer(); }, 200);
 window.addEventListener('online', updateSetup); window.addEventListener('offline', updateSetup);
 
+window.addEventListener('qs-error', (e) => {
+  let b = document.getElementById('qs-err');
+  if (!b) { b = document.createElement('div'); b.id = 'qs-err'; b.className = 'offline'; b.style.cssText = 'position:fixed;left:50%;top:12px;right:auto;bottom:auto;transform:translateX(-50%);font-size:14px;padding:8px 16px;z-index:99;max-width:90vw'; document.body.appendChild(b); }
+  const d = String(e.detail || '');
+  b.textContent = (d.includes('permission') ? 'Firebase: Zugriff verweigert – Firestore-Regeln prüfen' : 'Firebase-Verbindung gestört – Internet prüfen') + ' (' + d + ')';
+});
+
 (async function start() {
   if (IS_LOCAL) { const b = document.createElement('div'); b.className = 'testbadge'; b.textContent = 'TESTMODUS'; document.body.appendChild(b); }
   be = await getBackend();
@@ -489,7 +497,7 @@ window.addEventListener('online', updateSetup); window.addEventListener('offline
     code = c; game = null; viewKey = ''; ansQ = null; lastMediaN = null; lastRevealStep = -1; lastFstep = null;
     unsubGame && unsubGame(); unsubPlayers && unsubPlayers(); unsubAns && unsubAns();
     if (!c) { render(); return; }
-    unsubPlayers = be.watchPlayers(c, (l) => { players = l; if (game && game.phase === 'lobby') updateLobby(); else if (game) updateQuestion(false); updateSetup(); });
+    unsubPlayers = be.watchPlayers(c, (l) => { players = l.filter((p) => !p.removed); if (game && game.phase === 'lobby') updateLobby(); else if (game) updateQuestion(false); updateSetup(); });
     unsubGame = be.watchGame(c, (g) => {
       game = g; if (!g) { render(); return; }
       syncClock(g);

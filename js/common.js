@@ -370,7 +370,7 @@ export function usedJokers(myAnswers) {
   return u;
 }
 
-export const fmtPts = (n) => (Math.round(n * 100) / 100).toString().replace('.', ',');
+export const fmtPts = (n) => Number(Math.round(n * 100) / 100).toLocaleString('de-DE', { maximumFractionDigits: 2 });
 export const ptsWord = (n) => (n === 1 ? 'Punkt' : 'Punkte');
 
 // ---------- Medien im Browser speichern (IndexedDB), damit Bilder/Videos offline sofort da sind

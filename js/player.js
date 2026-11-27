@@ -58,8 +58,8 @@ function viewJoin() {
     try {
       me = { pid: uid(), name };
       await be.setPlayer(code, me.pid, { name, joinedAt: Date.now() });
-      localStorage.setItem(store(), JSON.stringify(me));
-      keepAwake();
+      localStorage.setItem(store(), JSON.stringify(me)); err = '';
+      keepAwake(); window.__watchMe && window.__watchMe();
       render();
     } catch (e2) { me = null; err = 'Anmeldung fehlgeschlagen – Internet prüfen und nochmal versuchen'; joining = false; viewKey = ''; render(); }
     joining = false;
@@ -138,7 +138,7 @@ function viewRules() {
       <p style="margin-top:8px"><b>Kennt nur eine/n</b> ${esc(P.onesided || '')}</p>
       <p style="margin-top:8px"><b>Größte Wissenslücke</b> ${esc(P.none || '')}</p>
       <p class="muted" style="margin-top:12px">Plätze 1–3 sind ausgenommen.</p>`;
-  } else if (k === 'ablauf') body = `<p>Frage erscheint auf dem Beamer – du tippst hier A, B, C oder D. ${st.seconds || 30} Sekunden Zeit, Antwort änderbar.</p><p style="margin-top:12px">${st.onePoint !== false ? '1 Punkt pro richtiger Antwort.' : 'Punkte für jede richtige Antwort.'}</p>`;
+  } else if (k === 'ablauf') body = `<p>Frage erscheint auf dem Beamer – du tippst hier A, B, C oder D. ${st.seconds || 30} Sekunden Zeit, Antwort änderbar.</p><p style="margin-top:12px">${st.scoring === 'ladder' && game.pointsList ? `Steigende Punkte wie bei WWM: von ${fmtPts(game.pointsList[0])} bis ${fmtPts(game.pointsList[game.pointsList.length - 1])} Punkte.` : st.onePoint !== false ? '1 Punkt pro richtiger Antwort.' : 'Punkte für jede richtige Antwort.'}</p>`;
   else if (k === 'joker') {
     const icons = { fifty: ICON.half, audience: ICON.people, double: ICON.double };
     body = ['fifty', 'audience', 'double'].filter((x) => st.jokers[x]).map((x) => `<div style="display:flex;gap:12px;align-items:flex-start;text-align:left;margin-top:14px"><span style="width:26px;color:var(--gold);flex-shrink:0">${icons[x]}</span><span><b>${JOKER_INFO[x].name}</b><br><span class="muted">${JOKER_INFO[x].text}</span></span></div>`).join('') + '<p class="muted" style="margin-top:14px">Jeder Joker einmal pro Spiel.</p>';
@@ -221,20 +221,40 @@ app.addEventListener('click', async (e) => {
   }
 });
 
+// ---------- Verbindungsfehler sichtbar machen
+window.addEventListener('qs-error', (e) => {
+  const d = String(e.detail || '');
+  app.innerHTML = `<div class="msg"><p class="big">Keine Verbindung</p><p class="muted">${d.includes('permission') ? 'Zugriff verweigert – bitte die Firestore-Regeln prüfen.' : 'Bitte Internet prüfen und die Seite neu laden.'}</p><p class="muted" style="font-size:12px;margin-top:16px">${esc(d)}</p></div>`;
+  viewKey = '';
+});
+
 // ---------- Start
 (async function start() {
   if (IS_LOCAL) { const b = document.createElement('div'); b.className = 'testbadge'; b.textContent = 'TESTMODUS'; document.body.appendChild(b); }
   be = await getBackend();
+  let unsubMe = null;
+  const watchMe = () => {
+    unsubMe && unsubMe();
+    unsubMe = be.watchPlayer(code, me.pid, (p) => {
+      if (p && p.removed && me && p.pid === me.pid) {
+        localStorage.removeItem(store()); me = null; mine.clear();
+        err = 'Du wurdest von der Moderation entfernt. Du kannst dich neu anmelden.';
+        viewKey = ''; render();
+      }
+    });
+  };
+  window.__watchMe = watchMe;
   const follow = async (c) => {
     if (!c || c === game?.code) return;
     code = c; me = loadMe(); mine.clear(); audienceView = null; viewKey = '';
     if (me) {
       try {
         const p = await be.getPlayer(code, me.pid);
-        if (!p) await be.setPlayer(code, me.pid, { name: me.name, joinedAt: Date.now() });
-        (await be.getMyAnswers(code, me.pid)).forEach((a) => mine.set(a.q, a));
+        if (p && p.removed) { localStorage.removeItem(store()); me = null; }
+        else if (!p) await be.setPlayer(code, me.pid, { name: me.name, joinedAt: Date.now() });
+        if (me) (await be.getMyAnswers(code, me.pid)).forEach((a) => mine.set(a.q, a));
       } catch (e) { console.error(e); }
-      keepAwake();
+      if (me) { keepAwake(); watchMe(); }
     }
     be.watchGame(code, (g) => {
       if (!g) { game = null; render(); return; }
@@ -245,5 +265,5 @@ app.addEventListener('click', async (e) => {
     });
   };
   if (code) follow(code.toUpperCase());
-  else be.watchCurrent((c) => follow(c));
+  else be.watchCurrent((c) => { if (c) follow(c); else { game = null; render(); } });
 })();

@@ -29,6 +29,7 @@ function makeLocal() {
     updateGame: async (code, patch) => { const g = read('game:' + code, {}); write('game:' + code, { ...g, ...patch }); },
     setPlayer: async (code, pid, data) => { const p = read('players:' + code, {}); p[pid] = { ...(p[pid] || {}), ...data, pid }; write('players:' + code, p); },
     getPlayer: async (code, pid) => read('players:' + code, {})[pid] || null,
+    watchPlayer: (code, pid, cb) => watch('players:' + code, () => read('players:' + code, {})[pid] || null, cb),
     watchPlayers: (code, cb) => watch('players:' + code, () => Object.values(read('players:' + code, {})), cb),
     setAnswer: async (code, q, pid, data) => { const a = read('answers:' + code, {}); const id = q + '_' + pid; a[id] = { ...(a[id] || {}), ...data, q, pid }; write('answers:' + code, a); },
     watchAnswers: (code, q, cb) => watch('answers:' + code, () => Object.values(read('answers:' + code, {})).filter((x) => q === null || x.q === q), cb),
@@ -42,26 +43,26 @@ async function makeFirebase() {
   const { initializeApp } = await import('../vendor/firebase-app.js');
   const fs = await import('../vendor/firebase-firestore.js');
   const app = initializeApp(CONFIG.firebase);
-  let db;
-  try {
-    db = fs.initializeFirestore(app, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) });
-  } catch (e) { db = fs.getFirestore(app); }
+  // Bewusst ohne Offline-Speicher: mehrere Tabs im selben Browser (Beamer + Moderation) blockieren sich sonst gegenseitig
+  const db = fs.getFirestore(app);
   const { doc, collection, setDoc, updateDoc, getDoc, getDocs, onSnapshot, query, where } = fs;
   const gdoc = (code) => doc(db, 'games', code);
+  const fail = (e) => { console.error(e); window.dispatchEvent(new CustomEvent('qs-error', { detail: e && (e.code || e.message) })); };
   return {
-    watchCurrent: (cb) => onSnapshot(doc(db, 'meta', 'current'), (s) => cb(s.exists() ? s.data().code : null), (e) => console.error(e)),
+    watchCurrent: (cb) => onSnapshot(doc(db, 'meta', 'current'), (s) => cb(s.exists() ? s.data().code : null), fail),
     setCurrent: (code) => setDoc(doc(db, 'meta', 'current'), { code }),
     createGame: (code, data) => setDoc(gdoc(code), data),
-    watchGame: (code, cb) => onSnapshot(gdoc(code), (s) => cb(s.exists() ? s.data() : null), (e) => console.error(e)),
+    watchGame: (code, cb) => onSnapshot(gdoc(code), (s) => cb(s.exists() ? s.data() : null), fail),
     getGame: async (code) => { const s = await getDoc(gdoc(code)); return s.exists() ? s.data() : null; },
     updateGame: (code, patch) => updateDoc(gdoc(code), patch),
     setPlayer: (code, pid, data) => setDoc(doc(db, 'games', code, 'players', pid), { ...data, pid }, { merge: true }),
     getPlayer: async (code, pid) => { const s = await getDoc(doc(db, 'games', code, 'players', pid)); return s.exists() ? s.data() : null; },
-    watchPlayers: (code, cb) => onSnapshot(collection(db, 'games', code, 'players'), (s) => cb(s.docs.map((d) => d.data())), (e) => console.error(e)),
+    watchPlayer: (code, pid, cb) => onSnapshot(doc(db, 'games', code, 'players', pid), (s) => cb(s.exists() ? s.data() : null), fail),
+    watchPlayers: (code, cb) => onSnapshot(collection(db, 'games', code, 'players'), (s) => cb(s.docs.map((d) => d.data())), fail),
     setAnswer: (code, q, pid, data) => setDoc(doc(db, 'games', code, 'answers', q + '_' + pid), { ...data, q, pid }, { merge: true }),
     watchAnswers: (code, q, cb) => {
       const c = collection(db, 'games', code, 'answers');
-      return onSnapshot(q === null ? c : query(c, where('q', '==', q)), (s) => cb(s.docs.map((d) => d.data())), (e) => console.error(e));
+      return onSnapshot(q === null ? c : query(c, where('q', '==', q)), (s) => cb(s.docs.map((d) => d.data())), fail);
     },
     getAnswers: async (code, q) => {
       const c = collection(db, 'games', code, 'answers');

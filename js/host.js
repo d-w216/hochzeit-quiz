@@ -8,7 +8,7 @@ import {
 import { localEditorRows } from './editor-store.js';
 
 const app = $('#app');
-let be, code = null, game = null, data = null, players = [], answers = [], unsubGame = null, unsubAns = null, ansQ = null;
+let be, code = null, game = null, data = null, players = [], allPlayers = [], answers = [], allAnswers = [], unsubGame = null, unsubAns = null, ansQ = null;
 let busy = false, loadMsg = '';
 const LS = (k) => 'qs-host:' + k;
 
@@ -32,7 +32,8 @@ function applyOverrides() {
   const n = o.count > 0 ? Math.min(o.count, data.all.length) : data.all.length;
   const sec = o.seconds > 0 ? o.seconds : data.sheetSeconds;
   data.settings.seconds = sec;
-  data.questions = data.all.slice(0, n).map((q) => ({ ...q, seconds: q.secondsSet ? q.seconds : sec }));
+  data.settings.scoring = o.scoring === 'ladder' ? 'ladder' : 'one';
+  data.questions = data.all.slice(0, n).map((q, i) => ({ ...q, seconds: q.secondsSet ? q.seconds : sec, points: o.scoring === 'ladder' ? (i + 1) * 100 : q.points }));
 }
 
 async function loadRaw() {
@@ -62,6 +63,7 @@ async function loadRaw() {
 const publicSettings = () => clean({ ...data.settings, onePoint: data.questions.every((q) => q.points === 1) });
 const mediaList = () => [...new Set(data.questions.filter((q) => q.media).map((q) => q.media))];
 const focusList = () => data.questions.map((q) => q.focus || '');
+const pointsList = () => data.questions.map((q) => q.points);
 
 function publicQ(i) {
   const q = data.questions[i];
@@ -88,7 +90,7 @@ async function newGame() {
   const c = makeCode();
   const g = clean({
     code: c, createdAt: Date.now(), hostNow: Date.now(), phase: 'lobby', qIndex: -1, total: data.questions.length,
-    settings: publicSettings(), mediaList: mediaList(), focusList: focusList(), q: null, endsAt: null, fifty: null, dist: null,
+    settings: publicSettings(), mediaList: mediaList(), focusList: focusList(), pointsList: pointsList(), q: null, endsAt: null, fifty: null, dist: null,
     correct: {}, points: {}, explanation: '', revealStep: 0, final: null, media: { cmd: '', n: 0 },
   });
   await be.createGame(c, g);
@@ -119,8 +121,7 @@ function distribution() {
 
 async function reveal() {
   const i = game.qIndex; const q = data.questions[i];
-  const all = await be.getAnswers(code, i);
-  answers = all;
+  refreshAnswers();
   await go({
     phase: 'reveal', endsAt: null, dist: distribution(), explanation: q.explanation || '',
     correct: { ...(game.correct || {}), [i]: q.correct }, points: { ...(game.points || {}), [i]: q.points },
@@ -128,7 +129,7 @@ async function reveal() {
 }
 
 async function toFinal() {
-  const all = await be.getAnswers(code, null);
+  const all = liveAnswers();
   const final = computeFinale(players, all, game, game.focusList || focusList());
   await go({ phase: 'finale', fstep: 0, revealStep: 0, q: null, endsAt: null, final });
 }
@@ -226,7 +227,7 @@ function botsReact() {
 
 // ---------------------------------------------------------------- Ergebnisse
 async function exportCSV() {
-  const all = await be.getAnswers(code, null);
+  const all = liveAnswers();
   const r = computeRanking(players, all, game);
   const rows = [['Platz', 'Name', 'Punkte', 'Richtig', 'Zeit richtige Antworten (s)']].concat(r.map((x) => [x.place, x.name, fmtPts(x.score), x.right, (x.timeMs / 1000).toFixed(1).replace('.', ',')]));
   const csv = '﻿' + rows.map((row) => row.map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(';')).join('\n');
@@ -239,10 +240,10 @@ async function exportCSV() {
 let detailsOpen = null, qKey = '';
 function render() {
   if (!app.dataset.ready) {
-    app.innerHTML = '<header id="hdr"></header><div id="status"></div><section class="panel" id="qpanel"></section><section class="panel" id="extra"></section>';
+    app.innerHTML = '<header id="hdr"></header><div id="status"></div><section class="panel" id="ppanel"></section><section class="panel" id="qpanel"></section><section class="panel" id="extra"></section>';
     app.dataset.ready = '1';
   }
-  renderHeader(); renderStatus(); renderQuestions(); renderExtra();
+  renderHeader(); renderStatus(); renderPlayers(); renderQuestions(); renderExtra();
 }
 
 function renderHeader() {
@@ -311,7 +312,29 @@ function lobbySettings() {
     <div><label class="small" for="o-sec">Sekunden pro Frage</label><input type="number" id="o-sec" min="5" max="300" value="${data.settings.seconds}" style="width:100%;font-size:20px;padding:8px 10px;border-radius:10px;border:1px solid rgba(232,198,106,.5);background:rgba(5,8,34,.6);color:#fff"></div>
     <div style="flex:0 0 auto;background:none;padding:0"><button class="btn ghost" data-act="ovr">Übernehmen</button></div>
   </div>
-  <p class="small" style="margin-top:8px">Es werden die ersten Fragen nach Nr gespielt. Fragen mit eigener Zeit in der Tabelle behalten diese. Die Intro-Folien passen sich automatisch an.${o.count || o.seconds ? ' <a href="#" data-act="ovr-reset">Zurück auf die Werte aus der Tabelle</a>' : ''}</p>`;
+  <p class="small" style="margin:14px 0 6px">Punkte</p>
+  <div class="row" style="margin-top:0">
+    <button class="btn ${data.settings.scoring === 'ladder' ? 'ghost' : ''}" data-act="score-one">1 Punkt pro Frage</button>
+    <button class="btn ${data.settings.scoring === 'ladder' ? '' : 'ghost'}" data-act="score-ladder">Steigend wie bei WWM (100 bis ${fmtPts(data.questions.length * 100)})</button>
+  </div>
+  <p class="small" style="margin-top:8px">Es werden die ersten Fragen nach Nr gespielt. Fragen mit eigener Zeit in der Tabelle behalten diese. Die Intro-Folien passen sich automatisch an.${o.count || o.seconds || o.scoring ? ' <a href="#" data-act="ovr-reset">Zurück auf die Werte aus der Tabelle</a>' : ''}</p>`;
+}
+
+let playersOpen = false, pKey = '';
+function renderPlayers() {
+  const el = $('#ppanel');
+  if (!code) { el.classList.add('hidden'); return; } el.classList.remove('hidden');
+  const r = game ? computeRanking(players, liveAnswers(), game) : [];
+  const pts = new Map(r.map((x) => [x.pid, x.score]));
+  const list = [...players].sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+  const k = JSON.stringify([playersOpen, list.map((p) => [p.pid, p.name, pts.get(p.pid)])]);
+  if (k === pKey) return; pKey = k;
+  el.innerHTML = `<details ${playersOpen ? 'open' : ''}><summary class="gold" style="cursor:pointer;font-weight:600;min-height:32px">Mitspieler (${list.length}) – anzeigen &amp; entfernen</summary>
+    ${list.length ? `<ul class="qlist">${list.map((p) => `<li><span class="t">${esc(p.name)}${p.bot ? ' <span class="small">(Test)</span>' : ''}</span><span class="small">${fmtPts(pts.get(p.pid) || 0)} P</span>
+      <button class="btn danger" style="min-height:36px;padding:4px 14px;font-size:13px" data-act="kick" data-pid="${esc(p.pid)}" aria-label="${esc(p.name)} entfernen">Entfernen</button></li>`).join('')}</ul>` : '<p class="small">Noch niemand angemeldet.</p>'}
+    ${list.some((p) => p.bot) ? '<div class="row"><button class="btn ghost" data-act="kickbots">Alle Testspieler entfernen</button></div>' : ''}
+    <p class="small">Entfernte Mitspieler verschwinden vom Beamer und aus der Wertung. Auf ihrem Handy können sie sich neu anmelden, z. B. mit korrigiertem Namen.</p></details>`;
+  $('#ppanel details').addEventListener('toggle', (e) => { playersOpen = e.target.open; });
 }
 
 function renderQuestions() {
@@ -341,7 +364,6 @@ function renderExtra() {
         <button class="btn danger" data-act="new">Neues Spiel anlegen</button>
       </div>
       ${bots.length ? `<p class="small">${bots.length} Testspieler antworten automatisch mit.</p>` : ''}
-      <p class="small">Mitspieler: ${players.map((p) => esc(p.name)).join(', ') || '–'}</p>
     </details>`;
   $('#extra details').addEventListener('toggle', (e) => { detailsOpen = e.target.open; });
 }
@@ -360,18 +382,33 @@ app.addEventListener('click', async (e) => {
     else if (act.startsWith('m-')) await go({ media: { cmd: act.slice(2), n: (game.media?.n || 0) + 1 } }, { undo: false });
     else if (act === 'undo') await undo();
     else if (act === 'skiprules') await go({ phase: 'ladder', qIndex: 0, q: null });
+    else if (act === 'score-one' || act === 'score-ladder') {
+      localStorage.setItem(LS('ovr'), JSON.stringify({ ...getOvr(), scoring: act === 'score-ladder' ? 'ladder' : 'one' })); applyOverrides(); qKey = '';
+      if (game && ['lobby', 'rules'].includes(game.phase)) await go({ total: data.questions.length, settings: publicSettings(), mediaList: mediaList(), focusList: focusList(), pointsList: pointsList() }, { undo: false });
+    }
+    else if (act === 'kick') {
+      const p = allPlayers.find((x) => x.pid === b.dataset.pid);
+      if (p && confirm(`${p.name} aus dem Spiel entfernen? Die Punkte zählen dann nicht mehr.`)) {
+        await be.setPlayer(code, p.pid, { name: p.name, removed: true });
+        bots = bots.filter((x) => x.pid !== p.pid); saveBots();
+      }
+    }
+    else if (act === 'kickbots') {
+      for (const p of players.filter((x) => x.bot)) await be.setPlayer(code, p.pid, { name: p.name, removed: true });
+      bots = []; saveBots();
+    }
     else if (act === 'ovr' || act === 'ovr-reset') {
-      const o = act === 'ovr' ? { count: parseInt($('#o-count').value, 10) || 0, seconds: parseInt($('#o-sec').value, 10) || 0 } : {};
+      const o = act === 'ovr' ? { ...getOvr(), count: parseInt($('#o-count').value, 10) || 0, seconds: parseInt($('#o-sec').value, 10) || 0 } : {};
       localStorage.setItem(LS('ovr'), JSON.stringify(o)); applyOverrides(); qKey = '';
-      if (game && ['lobby', 'rules'].includes(game.phase)) await go({ total: data.questions.length, settings: publicSettings(), mediaList: mediaList(), focusList: focusList() }, { undo: false });
+      if (game && ['lobby', 'rules'].includes(game.phase)) await go({ total: data.questions.length, settings: publicSettings(), mediaList: mediaList(), focusList: focusList(), pointsList: pointsList() }, { undo: false });
     }
     else if (act === 'bots') await addBots(10);
     else if (act === 'csv') await exportCSV();
     else if (act === 'reload') {
       localStorage.setItem(LS('sheet'), $('#sheet').value.trim());
       await loadData();
-      if (game && game.phase === 'lobby') await go({ total: data.questions.length, settings: publicSettings(), mediaList: mediaList(), focusList: focusList() }, { undo: false });
-      else if (game) await go({ settings: publicSettings(), mediaList: mediaList(), focusList: focusList() }, { undo: false });
+      if (game && game.phase === 'lobby') await go({ total: data.questions.length, settings: publicSettings(), mediaList: mediaList(), focusList: focusList(), pointsList: pointsList() }, { undo: false });
+      else if (game) await go({ settings: publicSettings(), mediaList: mediaList(), focusList: focusList(), pointsList: pointsList() }, { undo: false });
     }
   } catch (err) { console.error(err); alert('Fehler: ' + err.message); }
   busy = false; render();
@@ -386,13 +423,22 @@ setInterval(() => {
   }
 }, 250);
 
-function watchAnswersFor(i) {
-  if (ansQ === i) return;
-  unsubAns && unsubAns(); answers = []; ansQ = i;
-  if (i >= 0) unsubAns = be.watchAnswers(code, i, (list) => { answers = list; render(); });
+// Alle Antworten des Spiels laufend mitlesen – kein extra Abruf beim Auflösen nötig
+function refreshAnswers() {
+  const i = game && ['intro', 'question', 'locked', 'reveal'].includes(game.phase) ? game.qIndex : -1;
+  const ok = new Set(players.map((p) => p.pid));
+  answers = i >= 0 ? allAnswers.filter((a) => a.q === i && ok.has(a.pid)) : [];
 }
+const liveAnswers = () => { const ok = new Set(players.map((p) => p.pid)); return allAnswers.filter((a) => ok.has(a.pid)); };
 
 // ---------------------------------------------------------------- Start
+window.addEventListener('qs-error', (e) => {
+  let b = document.getElementById('qs-err');
+  if (!b) { b = document.createElement('div'); b.id = 'qs-err'; b.className = 'offline'; b.style.cssText = 'position:fixed;left:50%;top:12px;right:auto;bottom:auto;transform:translateX(-50%);font-size:14px;padding:8px 16px;z-index:99;max-width:90vw'; document.body.appendChild(b); }
+  const d = String(e.detail || '');
+  b.textContent = (d.includes('permission') ? 'Firebase: Zugriff verweigert – Firestore-Regeln prüfen' : 'Firebase-Verbindung gestört – Internet prüfen') + ' (' + d + ')';
+});
+
 (async function start() {
   be = await getBackend();
   await loadData();
@@ -401,17 +447,18 @@ function watchAnswersFor(i) {
   let unsubPlayers = null;
   be.watchCurrent((c) => {
     if (c === code) return;
-    code = c; game = null; ansQ = null; lastBotQ = null;
+    code = c; game = null; ansQ = null; lastBotQ = null; allAnswers = []; answers = [];
     unsubGame && unsubGame(); unsubPlayers && unsubPlayers(); unsubAns && unsubAns();
+    unsubAns = be.watchAnswers(c, null, (list) => { allAnswers = list; refreshAnswers(); render(); });
     if (!c) { render(); return; }
     if (localStorage.getItem(LS('botsFor')) !== c) { bots = []; saveBots(); localStorage.setItem(LS('botsFor'), c); }
-    unsubPlayers = be.watchPlayers(c, (list) => { players = list; render(); });
+    unsubPlayers = be.watchPlayers(c, (list) => { allPlayers = list; players = list.filter((p) => !p.removed); refreshAnswers(); render(); });
     unsubGame = be.watchGame(c, (g) => {
       if (!g) return;
       // Eigene Schreibvorgänge kommen als Echo zurück – nur übernehmen, wenn neuer
       if (game && g.hostNow < game.hostNow) return;
       game = g; syncClock({ hostNow: Date.now() });
-      watchAnswersFor(['intro', 'question', 'locked', 'reveal'].includes(g.phase) ? g.qIndex : -1);
+      refreshAnswers();
       botsReact();
       render();
     });
