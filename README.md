@@ -21,8 +21,9 @@ Gäste brauchen keinen Code: QR-Code scannen, Namen eingeben, fertig.
 2. **Eure Joker**
 3. **Das gibt es zu gewinnen:** Podest mit den Preisen 1–3
 4. **Wissenslücken werden bestraft:** die drei Strafen
+5. **Alle dabei?** Großer QR-Code, Live-Zähler und alle Namen. Danach kommt Frage 1.
 
-Alle Zahlen passen sich automatisch an. Ein kleiner QR-Code bleibt für Nachzügler stehen. **Ohne Regeln direkt starten** überspringt die Folien.
+Alle Zahlen passen sich automatisch an. Ein kleiner QR-Code bleibt für Nachzügler stehen. **Regeln überspringen** springt direkt zur Folie „Alle dabei?“.
 
 ## Ablauf einer Frage (Moderator)
 Punkteleiter → **Frage zeigen** → (bei Video/Audio: erst abspielen, dann **Antworten freigeben**) → Zeit läuft ab oder **Antworten sperren** → **Auflösen** → **Weiter**.
@@ -49,7 +50,14 @@ Die Reihenfolge legt ihr selbst über die **Nr** fest. Kommt zweimal hintereinan
 Im Finale gibt es zusätzlich die Seite **„Wen kennt ihr am besten?“**. Sie zeigt, wie viel Prozent der Antworten bei Alena-, Sven- und Zusammen-Fragen richtig waren.
 
 ## Punkte
-1 Punkt pro richtiger Antwort; in der Spalte „Punkte“ kann jede Frage eigene Punkte bekommen. Bei Gleichstand gewinnt, wer bei seinen richtigen Antworten insgesamt schneller war.
+In der Lobby wählst du zwischen zwei Varianten:
+- **1 Punkt pro Frage.** Über die Spalte „Punkte“ in der Tabelle kann eine Frage auch mehr wert sein.
+- **Steigend wie bei WWM:** Frage 1 bringt 100 Punkte, Frage 2 bringt 200 und so weiter. Die Punkteleiter auf dem Beamer zeigt die Werte.
+
+Bei Gleichstand gewinnt, wer bei seinen richtigen Antworten insgesamt schneller war.
+
+## Mitspieler entfernen
+In der Moderation listet „Mitspieler – anzeigen & entfernen“ alle Gäste mit ihren Punkten. Über **Entfernen** verschwindet jemand vom Beamer und aus der Wertung, etwa bei einem Tippfehler im Namen oder bei Doppel-Anmeldungen. Auf dem eigenen Handy kann sich die Person danach neu anmelden. Testspieler lassen sich alle auf einmal entfernen.
 
 ## Joker (jeder Gast einmal, in der Tabelle an/aus)
 - **50:50**: zwei falsche Antworten verschwinden

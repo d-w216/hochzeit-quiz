@@ -285,7 +285,7 @@ function renderStatus() {
     ${nx ? `<button class="btn main-btn" data-act="next">${esc(nx.label)}</button>` : ''}
     <div class="row">
       ${game.phase === 'question' ? `<button class="btn ghost" data-act="plus">+15 Sekunden</button>` : ''}
-      ${game.phase === 'lobby' && game.total ? `<button class="btn ghost" data-act="skiprules">Ohne Regeln direkt starten</button>` : ''}
+      ${game.phase === 'lobby' && game.total ? `<button class="btn ghost" data-act="skiprules">Regeln überspringen</button>` : ''}
       ${hasMedia ? `<button class="btn ghost" data-act="m-play">Abspielen</button><button class="btn ghost" data-act="m-pause">Pause</button><button class="btn ghost" data-act="m-restart">Von vorn</button>` : ''}
       <button class="btn ghost" data-act="undo" ${getUndo().length ? '' : 'disabled'}>Rückgängig</button>
     </div>
@@ -381,7 +381,7 @@ app.addEventListener('click', async (e) => {
     else if (act === 'plus') await go({ endsAt: (game.endsAt || Date.now()) + 15000 }, { undo: false });
     else if (act.startsWith('m-')) await go({ media: { cmd: act.slice(2), n: (game.media?.n || 0) + 1 } }, { undo: false });
     else if (act === 'undo') await undo();
-    else if (act === 'skiprules') await go({ phase: 'ladder', qIndex: 0, q: null });
+    else if (act === 'skiprules') await go({ phase: 'rules', ruleStep: ruleSlides(game.settings).length - 1 });
     else if (act === 'score-one' || act === 'score-ladder') {
       localStorage.setItem(LS('ovr'), JSON.stringify({ ...getOvr(), scoring: act === 'score-ladder' ? 'ladder' : 'one' })); applyOverrides(); qKey = '';
       if (game && ['lobby', 'rules'].includes(game.phase)) await go({ total: data.questions.length, settings: publicSettings(), mediaList: mediaList(), focusList: focusList(), pointsList: pointsList() }, { undo: false });

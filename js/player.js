@@ -131,7 +131,8 @@ function viewQuestion() {
 function viewRules() {
   const st = game.settings; const sl = ruleSlides(st); const k = sl[Math.min(game.ruleStep || 0, sl.length - 1)];
   let body = '';
-  if (k === 'strafen') {
+  if (k === 'qr') body = `<p>Gleich geht’s los mit Frage 1 – lass diese Seite offen.</p><p class="muted" style="margin-top:12px">Sitzt jemand neben dir, der noch nicht mitspielt? Der QR-Code steht auf dem Beamer.</p>`;
+  else if (k === 'strafen') {
     const P = st.penalties || {};
     body = `<p>Wer das Brautpaar nicht gut kennt, muss es besser kennenlernen:</p>
       <p style="margin-top:12px"><b>Die Schnecke</b> (am langsamsten) ${esc(P.slow || '')}</p>
@@ -143,7 +144,7 @@ function viewRules() {
     const icons = { fifty: ICON.half, audience: ICON.people, double: ICON.double };
     body = ['fifty', 'audience', 'double'].filter((x) => st.jokers[x]).map((x) => `<div style="display:flex;gap:12px;align-items:flex-start;text-align:left;margin-top:14px"><span style="width:26px;color:var(--gold);flex-shrink:0">${icons[x]}</span><span><b>${JOKER_INFO[x].name}</b><br><span class="muted">${JOKER_INFO[x].text}</span></span></div>`).join('') + '<p class="muted" style="margin-top:14px">Jeder Joker einmal pro Spiel.</p>';
   } else body = prizesHtml() || '<p class="muted">Die Top 3 gewinnen!</p>';
-  app.innerHTML = `${top(ptsPill())}<div class="msg"><p class="kicker" style="font-size:11px">Bevor es losgeht</p><p class="big" style="margin-top:8px">${RULE_TITLES[k]}</p><div style="font-size:16px;line-height:1.45">${body}</div></div>`;
+  app.innerHTML = `${top(ptsPill())}<div class="msg"><p class="kicker" style="font-size:11px">Bevor es losgeht</p><p class="big" style="margin-top:8px">${k === 'qr' ? 'Du bist dabei!' : RULE_TITLES[k]}</p><div style="font-size:16px;line-height:1.45">${body}</div></div>`;
 }
 
 function viewFinale() {

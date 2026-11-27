@@ -208,10 +208,10 @@ export function ruleSlides(settings) {
   const s = settings || {}; const j = s.jokers || {};
   const out = ['ablauf'];
   if (j.fifty || j.audience || j.double) out.push('joker');
-  out.push('preise', 'strafen');
+  out.push('preise', 'strafen', 'qr');
   return out;
 }
-export const RULE_TITLES = { ablauf: 'So läuft’s', joker: 'Eure Joker', preise: 'Das gibt es zu gewinnen', strafen: 'Wissenslücken werden bestraft' };
+export const RULE_TITLES = { ablauf: 'So läuft’s', joker: 'Eure Joker', preise: 'Das gibt es zu gewinnen', strafen: 'Wissenslücken werden bestraft', qr: 'Alle dabei?' };
 export const PENALTY_META = {
   slow: { title: 'Die Schnecke', desc: 'Hat am längsten für die Antworten gebraucht' },
   onesided: { title: 'Kennt nur eine/n von beiden', desc: 'Der größte Unterschied zwischen den Fragen zu {a} und zu {b}' },
